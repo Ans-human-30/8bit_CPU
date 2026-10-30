@@ -305,6 +305,7 @@ module control_unit
                     HLT: begin
                         next_state = execute_1;
                     end
+                    
                 endcase
             end
 
