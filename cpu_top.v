@@ -12,7 +12,6 @@ wire [7:0] w_bus; // creating an 8 bit bus,
 // a lot of wires will need to be made to connect control unit output to respective input ports to their other modules . Be careful during error analysis
 wire write,read,insload,insout,accload,accout,dataregload,pcinr,pcload,pcout, aluout , marload, outload;
 wire [2:0] sel;
-wire adr;
 PC pc1(.clk(clk),.rst(rst),.PC_INC(pcinr),.PC_Load(pcload),.bus_data(w_bus),.address(w_bus)); // being careful during initializing because the first output 
                                              // of program counter is the LSB ( 4 bit ) of the bus data
                                              // t = 0 rst will be high t =1 rst will be dropped
