@@ -1,52 +1,165 @@
-module cpu_top(
-    input wire clk,
-    input wire rst,
-    output wire [7:0] out_cpu
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+//-- Title       : Top-Level Module (Motherboard) for 8-bit SAP-1 CPU
+//-- File        : cpu_top.v
+//-- Author      : Nihit Kumar Singh
+//-- Version     : 2.0
+//-------------------------------------------------------------------------------------------------
+//-- Description:
+//-- This is the structural top-level module that integrates all sub-components of 
+//-- the 8-bit von Neumann SAP-1 CPU architecture. It instantiates and wires together 
+//-- the Program Counter, MAR, RAM, Instruction Register, Control Unit (FSM), 
+//-- Accumulator, Data Register (Register B), ALU, and Output Register.
+//--
+//-- The architecture routes data primarily through a shared 8-bit 'main_bus'. 
+//-- To prevent bus collisions (multiple drivers), all modules writing to the bus 
+//-- utilize tri-state buffers, tightly orchestrated by the Control Unit. 
+//-- Additionally, continuous private data paths bypass the main bus to feed the 
+//-- ALU directly from the Accumulator and Data Register.
+//-------------------------------------------------------------------------------------------------
+//-------------------------------------------------------------------------------------------------
+
+module cpu_top
+(
+    input  wire clk,            // Master clock from FPGA
+    input  wire rst,            // Master reset from FPGA
+
+    output wire [7:0] out_cpu   // Final output to 8 LEDs
 );
-wire [7:0] w_bus; // creating an 8 bit bus,
-                    //which will be the backbone of the different 
-                    //components of the CPU and connect them all together
-// instantiating every single CPU component;
-// The RAM will have to be filled with the necessary instructions and data before hand.
 
-// a lot of wires will need to be made to connect control unit output to respective input ports to their other modules . Be careful during error analysis
-wire write,read,insload,insout,accload,accout,dataregload,pcinr,pcload,pcout, aluout , marload, outload;
-wire [2:0] sel;
-PC pc1(.clk(clk),.rst(rst),.PC_INC(pcinr),.PC_Load(pcload),.bus_data(w_bus),.address(w_bus)); // being careful during initializing because the first output 
-                                             // of program counter is the LSB ( 4 bit ) of the bus data
-                                             // t = 0 rst will be high t =1 rst will be dropped
-                                             // therefore, actual work starts from the second posedge after the
-                                             // address has been initalised to 0000 [RAM]
-wire memaddr;
-MAR mar1(.clk(clk),.rst(rst),.MAR_load(marload),.bus_data(w_bus),.address(memaddr));//
-
-
-
-memory ram1(.clk(clk),.rst(rst),.mem_read(read),.mem_write(write),.address(memaddr),.bus_data(w_bus),.data_out(w_bus)); // found where opr is going
-
-wire opcode;
-
-IR ir1(.clk(clk),.rst(rst),.IR_load(insload),.bus_data(w_bus),.opcode(opcode),.operand(w_bus)); // done also can you point out where is the operand output 
-                                                                                                // is going // not sure 
-
-wire zflag,cflag;
-control_unit cu1(
-.clk(clk),.rst(rst),.opcode(opcode),.z_flag(zflag),.c_flag(cflag),.mem_read(read),.mem_write(write),.IR_load(insload),
-.IR_out(insout),.RegA_load(accload),.RegA_out(accout),.RegB_load(dataregload),.PC_Inc(pcinr),.PC_Load(pcload),.PC_Out(pcout),.ALU_Sel(sel),
-.ALU_out(aluout),.MAR_load(marload),.OUT_load(outload)
-); // done
-
-wire aluin1,aluin2;
-accumulator acc1(.clk(clk),.rst(rst),.load(accload),.bus_data(w_bus),.data_out(aluin1)); // done
+    // Main Data Bus
+    wire [7:0] main_bus;        // Shared 8-bit bus connecting all modules
+    
+    // Dedicated Data Paths (Bypassing the main bus)
+    wire [3:0] mar_to_mem;      // 4-bit address from MAR to RAM
+    wire [3:0] ir_to_cu_opcode; // 4-bit opcode from IR to Control Unit
+    wire [7:0] acc_to_alu;      // 8-bit continuous feed from Accumulator to ALU
+    wire [7:0] regb_to_alu;     // 8-bit continuous feed from Data Reg to ALU
+    
+    // ALU Status Flags
+    wire z_flag_wire;           // Zero flag from ALU to CU
+    wire c_flag_wire;           // Carry flag from ALU to CU
+    
+    // Control Unit Signals (The FSM Outputs)
+    wire mem_read_sig;          // Tells RAM to read data
+    wire mem_write_sig;         // Tells RAM to write data
+    wire ir_load_sig;           // Loads the Instruction Register from the bus
+    wire ir_out_sig;            // Tells IR to output the operand to the bus
+    wire regA_load_sig;         // Loads the Accumulator from the bus
+    wire regA_out_sig;          // Tells the Accumulator to output to the bus
+    wire regB_load_sig;         // Loads the Data Register from the bus
+    wire pc_inc_sig;            // Increments the Program Counter
+    wire pc_load_sig;           // Loads a new address into the PC (for jumps)
+    wire pc_out_sig;            // Tells PC to output its count to the bus
+    wire [2:0] alu_sel_sig;     // Selects the ALU operation (ADD, SUB, etc.)
+    wire alu_out_sig;           // Tells ALU to output its result to the bus
+    wire mar_load_sig;          // Loads an address into the Memory Address Register
+    wire out_load_sig;          // Loads the Output Register to display results
 
 
-data_register rb1(.clk(clk),.rst(rst),.load(dataregload),.bus_data(w_bus),.data_out(aluin2)); // done for now
+    PC u_PC
+    (
+        .clk(clk),
+        .rst(rst),
+        .PC_Inc(pc_inc_sig),
+        .PC_Load(pc_load_sig),
+        .PC_Out(pc_out_sig),
+        .bus_data(main_bus),
+        .address(main_bus)
+    );
 
+    MAR u_MAR
+    (
+        .clk(clk),
+        .rst(rst),
+        .MAR_load(mar_load_sig),
+        .bus_data(main_bus),
+        .address(mar_to_mem)
+    );
 
-ALU alu1(.rst(rst),.ALU_Sel(sel),.RegA_data(aluin1),.RegB_data(aluin2),.ALU_output(alout),.z_flag(zflag),.c_floag(cflag)); // done
+    memory u_RAM
+    (
+        .clk(clk),
+        .mem_read(mem_read_sig),
+        .mem_write(mem_write_sig),
+        .address(mar_to_mem),
+        .bus_data(main_bus),
+        .data_out(main_bus)
+    );
 
+    IR u_IR
+    (
+        .clk(clk),
+        .rst(rst),
+        .IR_load(ir_load_sig),
+        .IR_out(ir_out_sig),
+        .bus_data(main_bus),
+        .opcode(ir_to_cu_opcode),
+        .operand(main_bus)
+    );
 
-out_reg out1(.clk(clk),.rst(rst),.OUT_load(outload),.bus_data(w_bus),.data_out(out_cpu)); // done for now
+    control_unit u_CU
+    (
+        .clk(clk),
+        .rst(rst),
+        .opcode(ir_to_cu_opcode),
+        .z_flag(z_flag_wire),
+        .c_flag(c_flag_wire),
+        .mem_read(mem_read_sig),
+        .mem_write(mem_write_sig),
+        .IR_load(ir_load_sig),
+        .IR_out(ir_out_sig),
+        .RegA_load(regA_load_sig),
+        .RegA_out(regA_out_sig),
+        .RegB_load(regB_load_sig),
+        .PC_Inc(pc_inc_sig),
+        .PC_Load(pc_load_sig),
+        .PC_Out(pc_out_sig),
+        .ALU_Sel(alu_sel_sig),
+        .ALU_out(alu_out_sig),
+        .MAR_load(mar_load_sig),
+        .OUT_load(out_load_sig)
+    );
 
+    accumulator u_Accumulator
+    (
+        .clk(clk),
+        .rst(rst),
+        .RegA_load(regA_load_sig),
+        .RegA_out(regA_out_sig),
+        .bus_data(main_bus),
+        .data_out(main_bus),
+        .alu_feed(acc_to_alu)
+    );
+
+    data_register u_DataReg
+    (
+        .clk(clk),
+        .rst(rst),
+        .RegB_load(regB_load_sig),
+        .bus_data(main_bus),
+        .data_out(regb_to_alu)
+    );
+
+    ALU u_ALU
+    (
+        .rst(rst),
+        .ALU_out(alu_out_sig),
+        .ALU_Sel(alu_sel_sig),
+        .RegA_data(acc_to_alu),
+        .RegB_data(regb_to_alu),
+        .ALU_output(main_bus),
+        .z_flag(z_flag_wire),
+        .c_flag(c_flag_wire)
+    );
+
+    out_reg u_OutputReg
+    (
+        .clk(clk),
+        .rst(rst),
+        .OUT_load(out_load_sig),
+        .bus_data(main_bus),
+        .data_out(out_cpu)
+    );
 
 endmodule
