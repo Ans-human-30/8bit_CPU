@@ -21,7 +21,8 @@ module accumulator
     input RegA_out,         //from control unit
     input [7:0] bus_data,   //from data bus
 
-    output wire [7:0] data_out //to the data bus
+    output wire [7:0] data_out      //to the data bus
+    output wire [7:0] alu_feed      //to the ALU
 );
 
     reg [7:0] internal_data;   // Internal register to hold the value
