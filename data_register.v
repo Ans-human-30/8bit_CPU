@@ -15,19 +15,19 @@
 
 module data_register
 (
-    input clk,
-    input rst,
-    input load,
-    input [7:0] bus_data,
+    input clk,              //clock
+    input rst,              //reset
+    input RegB_load,        //from control Unit
+    input [7:0] bus_data,   //from Data Bus
 
-    output reg [7:0] data_out
+    output reg [7:0] data_out   //to the data bus
 );
 
     always@(posedge clk) begin
         if(rst) begin
             data_out <= 8'b00000000;
         end
-        else if(load) begin
+        else if(RegB_load) begin
             data_out <= bus_data;
         end
     end
