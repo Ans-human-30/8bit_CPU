@@ -3,7 +3,7 @@
 //-- Title       : Accumulator (Register A) for 8-bit SAP-1 CPU
 //-- File        : accumulator.v
 //-- Author      : Anshuman Srivastava
-//-- Version     : 1.0
+//-- Version     : 2.0
 //-------------------------------------------------------------------------------------------------
 //-- Description:
 //-- A standard 8-bit synchronous register with an active-high load enable.
@@ -15,21 +15,27 @@
 
 module accumulator
 (
-    input clk,
-    input rst,
-    input load,
-    input [7:0] bus_data,
+    input clk,              //clock
+    input rst,              //reset
+    input RegA_load,        //from control unit
+    input RegA_out,         //from control unit
+    input [7:0] bus_data,   //from data bus
 
-    output reg [7:0] data_out
+    output wire [7:0] data_out //to the data bus
 );
+
+    reg [7:0] internal_data;   // Internal register to hold the value
 
     always@(posedge clk) begin
         if(rst) begin
-            data_out <= 8'b00000000;
+            internal_data <= 8'b00000000;
         end
-        else if(load) begin
-            data_out <= bus_data;
+        else if(RegA_load) begin
+            internal_data <= bus_data;
         end
     end
 
-endmodule   
+    //Tri-state buffer: Drive bus only when RegA_out is HIGH
+    assign data_out = (RegA_out) ? internal_data : 8'bZZZZZZZZ;
+
+endmodule
