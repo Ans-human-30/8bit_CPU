@@ -3,7 +3,7 @@
 //-- Title       : Program Counter (PC) for 8-bit SAP-1 CPU
 //-- File        : Program_counter.v
 //-- Author      : Anshuman Srivastava
-//-- Version     : 1.0
+//-- Version     : 2.0
 //-------------------------------------------------------------------------------------------------
 //-- Description:
 //-- A 4-bit synchronous counter with parallel load capability. In the SAP-1 
@@ -16,27 +16,34 @@
 
 module PC
 (
-    input clk,
-    input rst,
-    input PC_Inc,
-    input PC_Load,
-    input [7:0] bus_data,
+    input clk,              //clock
+    input rst,              //reset
+    input PC_Inc,           //from Control Unit, to increase the value in PC_Reg by 1
+    input PC_Load,          //from Control Unit, to load the current cycle bus value in the PC_Reg
+    input PC_Out,           //from Control Unit, to output the current value in the PC_Reg to the data bus
+    input [7:0] bus_data,   //from the data bus
 
-    output reg [3:0] address
+    output wire [7:0] address   //to the data bus
 );
+
+    reg [3:0] internal_address;     //Internal register to hold the count
 
     always@(posedge clk) begin
         
         if(rst) begin
-            address <= 4'b0000;
+            internal_address <= 4'b0000;
         end
 
         else if(PC_Inc) begin
-            address <= address + 1;
+            internal_address <= internal_address + 1;
         end
 
         else if(PC_Load) begin
-            address <= bus_data[3:0];
+            internal_address <= bus_data[3:0];
         end
     end
+    
+    // Tri-state buffer: Drive bus only when PC_Out is HIGH
+    assign address = (PC_Out) ? {4'b0000, internal_address} : 8'bZZZZZZZZ;
+
 endmodule
