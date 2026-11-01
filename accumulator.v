@@ -21,7 +21,7 @@ module accumulator
     input RegA_out,         //from control unit
     input [7:0] bus_data,   //from data bus
 
-    output wire [7:0] data_out      //to the data bus
+    output wire [7:0] data_out,     //to the data bus
     output wire [7:0] alu_feed      //to the ALU
 );
 
@@ -35,6 +35,8 @@ module accumulator
             internal_data <= bus_data;
         end
     end
+    
+    assign alu_feed = internal_data;
 
     //Tri-state buffer: Drive bus only when RegA_out is HIGH
     assign data_out = (RegA_out) ? internal_data : 8'bZZZZZZZZ;
