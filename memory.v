@@ -36,7 +36,7 @@ module memory
     reg [7:0] internal_data [0:15];     //data in the memory
 
     initial begin
-        $readmemb("program.txt", internal_data);
+        $readmemb("Programs/program.txt", internal_data);
     end
 
     always @(posedge clk) begin
